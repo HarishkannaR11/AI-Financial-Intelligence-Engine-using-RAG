@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+python-multipart
+pandas
+pdfplumber
+openpyxl
+langchain
+langchain-openai
+langchain-community
+langchain-huggingface
+sentence-transformers
+chromadb
+pydantic
+pydantic-settings
+python-dotenv
