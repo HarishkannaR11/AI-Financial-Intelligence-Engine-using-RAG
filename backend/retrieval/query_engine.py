@@ -1,8 +1,8 @@
 from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
-from langchain.chains.combine_documents import create_stuff_documents_chain
-from langchain.chains import create_retrieval_chain
+from langchain_classic.chains.combine_documents import create_stuff_documents_chain
+from langchain_classic.chains import create_retrieval_chain
 from retrieval.vector_store import VectorStore
 from config import settings
 
@@ -12,11 +12,11 @@ class QueryEngine:
         self.retriever = self.vector_store.as_retriever(search_kwargs={"k": 5})
         
         if settings.GROQ_API_KEY:
-            self.llm = ChatGroq(model_name="llama3-8b-8192", temperature=0, groq_api_key=settings.GROQ_API_KEY)
+            self.llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0, groq_api_key=settings.GROQ_API_KEY)
         elif settings.OPENAI_API_KEY:
             self.llm = ChatOpenAI(model="gpt-3.5-turbo", temperature=0, api_key=settings.OPENAI_API_KEY)
         else:
-            self.llm = ChatGroq(model_name="llama3-8b-8192", temperature=0, groq_api_key="dummy")
+            self.llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0, groq_api_key="dummy")
             
         system_prompt = (
             "You are a Financial Intelligence Assistant. "

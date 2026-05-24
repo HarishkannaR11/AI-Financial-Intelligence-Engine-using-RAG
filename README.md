@@ -1,81 +1,295 @@
-# Financial Intelligence Brain
+# 📊 AI-Driven Financial Intelligence Engine (RAG)
 
-This is a production-style prototype for a Financial Intelligence System focused on Retrieval-Augmented Generation (RAG) for financial data.
+An advanced, production-style Retrieval-Augmented Generation (RAG) intelligence engine designed specifically for deep parsing, metadata-rich chunking, semantic retrieval, and natural language querying of complex financial documents (PDF invoices, Excel ledgers, CSV transactions, and financial statements). 
 
-## Project Structure
+Featuring a dual-engine AI backend (FastAPI, LangChain, ChromaDB) and an elegant, real-time executive dashboard (Next.js 15, Recharts, Framer Motion, shadcn/ui).
 
-```text
-H:\RAG\
-├── frontend/             # Next.js 15, Tailwind, shadcn/ui
-│   ├── src/
-│   │   ├── app/          # App router pages
-│   │   └── components/   # React components (Chat, Insights, Upload)
-│   └── package.json
-└── backend/              # FastAPI, LangChain, ChromaDB
-    ├── api/              # API routes
-    ├── chunking/         # Financial-context-aware chunking
-    ├── embeddings/       # Embedding models configuration
-    ├── ingestion/        # Document ingestion pipeline
-    ├── parsing/          # PDF, CSV, Excel parsers
-    ├── retrieval/        # Vector store & Query Engine
-    ├── services/         # Core business logic
-    ├── .env              # Environment variables
-    └── main.py           # Entry point
+---
+
+## 🛠️ Tech Stack & Key Integrations
+
+| Layer | Technologies & Frameworks |
+| :--- | :--- |
+| **Frontend Core** | Next.js 15 (App Router), TypeScript, React 19, Tailwind CSS |
+| **Visualization & UX** | Recharts, Framer Motion, Lucide Icons, shadcn/ui |
+| **Backend API** | FastAPI, Uvicorn, Pydantic v2 (Settings & Validation) |
+| **RAG Orchestrator** | LangChain, LangChain Community, LangChain Hybrid (Classic + Core) |
+| **Vector DB** | ChromaDB (Local Persistent Vector Store) |
+| **Embeddings** | OpenAI Embeddings (`text-embedding-3-small`/`large`) / Sentence-Transformers fallback (`all-MiniLM-L6-v2`) |
+| **LLMs (Generative)** | Groq (Llama 3.1 8B/70B Instant) / OpenAI (GPT-3.5-Turbo / GPT-4o-mini) |
+| **File Parsing** | `pdfplumber` (PDF layout/coordinate-based parsing), `pandas` (tabular Excel/CSV parsing) |
+
+---
+
+## 📐 RAG Pipeline & System Architecture
+
+```mermaid
+graph TD
+    %% Styling
+    classDef client fill:#1e293b,stroke:#3b82f6,stroke-width:2px,color:#f8fafc;
+    classDef api fill:#0f172a,stroke:#10b981,stroke-width:2px,color:#f8fafc;
+    classDef engine fill:#172554,stroke:#6366f1,stroke-width:2px,color:#f8fafc;
+    classDef db fill:#312e81,stroke:#a855f7,stroke-width:2px,color:#f8fafc;
+    classDef fallback fill:#450a0a,stroke:#ef4444,stroke-width:1px,color:#f8fafc;
+
+    %% Components
+    A[📄 Financial Uploads: PDF, CSV, XLSX] -->|Multipart Upload| B[⚡ FastAPI Gateway]
+    
+    subgraph Ingestion Pipeline [Ingestion Pipeline Services]
+        B --> C{File Type Router}
+        C -->|PDF Invoices/Reports| D[📄 pdfplumber Line-by-Line Parser]
+        C -->|CSV / Excel Sheets| E[📊 pandas Tabular Cell & Metadata Preserver]
+        
+        D --> F[🧩 Financial Context-Aware Chunker]
+        E --> F
+        
+        F -->|Split text / Maintain tables| G[🏷️ Metadata Aggregator & Flattener]
+    end
+    
+    subgraph Vector Database & Embeddings
+        G --> H{API Key Context}
+        H -->|OpenAI Key Present| I[⚡ OpenAI Embeddings Model]
+        H -->|Local Fallback Mode| J[💻 Sentence-Transformers: all-MiniLM-L6-v2]
+        
+        I --> K[(ChromaDB Vector Store)]
+        J --> K
+    end
+    
+    subgraph Query & Chat Retrieval
+        L[🧑‍💼 User Dashboard Query] -->|POST /api/chat| M[🔍 LangChain Retrieval Chain]
+        K -->|Semantic Vector Search: k=5| N[🎯 Top 5 Context Chunks]
+        M --> N
+        N --> O{Orchestrator Selection}
+        O -->|Groq API| P[⚡ Llama 3.1 8B/70B Instant]
+        O -->|OpenAI API| Q[🤖 GPT-3.5 / GPT-4o-mini]
+        
+        P --> R[✏️ Financial Verification & Guardrails]
+        Q --> R
+        R -->|Precise JSON / Markdown Response| S[🖥️ Interactive Dashboard Chat]
+    end
+
+    class A,L,S client;
+    class B,C api;
+    class D,E,F,G,M,O,R engine;
+    class H,I,K db;
+    class J,P,Q fallback;
 ```
 
-## How to Run
+---
 
-### Backend (FastAPI + LangChain)
-1. Open a terminal and navigate to `backend/`
-2. Install dependencies:
+## 🧠 Core Engineering Deep Dives
+
+### 1. Document Ingestion & High-Fidelity Parsers (`backend/parsing/`)
+Financial information is highly sensitive to layout. Standard text dump parsers destroy relationships between rows, column headers, and invoice cells.
+* **Tabular Parser (`csv_parser.py`)**: Reads spreadsheets row-by-row using `pandas`. It converts each line into a clean, key-value formatted string (`"ColumnA: ValueA | ColumnB: ValueB"`) to maximize LLM understanding. Additionally, **every column value is mapped dynamically into document metadata**, enabling granular field filtering within the vector index.
+* **Layout-Aware PDF Parser (`pdfplumber.py`)**: Standard parsers scramble column flows inside multi-column financial statements. This engine uses coordinate-based tabular line extractions, compiling structural text block coordinates and converting line items into contextual chunks while auto-generating reference tags.
+
+### 2. Context-Aware Financial Chunking (`backend/chunking/`)
+Naive text splitting (e.g., splitting every 1000 characters) is disastrous for financial statements; it splits numbers, cuts invoice line items, and destroys math formulas.
+* **Tabular Retention**: Transactions and Excel row entries are processed as discrete, single chunks so that whole entries stay in one context window.
+* **Hierarchical Splitting**: Textual financial narratives use a `RecursiveCharacterTextSplitter` with custom boundary conditions (`chunk_size=500`, `chunk_overlap=50`) targeting specific separators: `\n\n` (paragraphs), `\n` (lines), ` | ` (table dividers), `.` (sentence ends), and ` ` (word boundaries).
+
+### 3. Vector DB Store & Smart Embeddings (`backend/retrieval/`)
+* **Local Persistent Index**: Built on **ChromaDB**, ensuring all private financial records stay local in a custom storage footprint (`vector_db/`).
+* **Embeddings Adaptive Layer**: Checks environment variables on start. If an `OPENAI_API_KEY` is present, it uses `OpenAIEmbeddings`. Otherwise, it falls back gracefully to a localized `sentence-transformers` library running the optimized `all-MiniLM-L6-v2` model locally on your machine.
+
+### 4. Precision-Oriented GenAI Query Engine (`backend/retrieval/query_engine.py`)
+* **System Prompt Guardrails**: Configured to reject hallucinations. If the requested information cannot be mathematically derived or verified from the retrieved context chunks, the engine responds with: *"I cannot find the verified answer in the provided documents."*
+* **Orchestrator Flexibility**: Native integration with **Groq Cloud** (leveraging Llama 3.1 for lighting-fast sub-second latency) and **OpenAI** (leveraging GPT for reasoning-intensive financial analyses).
+
+---
+
+## 📂 Project Structure & Module Mapping
+
+```text
+h:\RAG/
+├── backend/                  # FastAPI & LangChain AI Engine
+│   ├── api/
+│   │   └── routes.py         # Ingestion, Chat, & Retrieval Endpoints
+│   ├── chunking/
+│   │   └── financial_chunker.py # Context-aware text splitters
+│   ├── ingestion/
+│   │   └── pipeline.py       # Master End-to-End File-to-Vector Pipeline
+│   ├── parsing/
+│   │   ├── csv_parser.py     # High-fidelity Pandas table parser
+│   │   └── pdf_parser.py     # Layout-preserving PDF plumber invoice parser
+│   ├── retrieval/
+│   │   ├── query_engine.py   # RAG Chains, Prompts & LLM orchestrators
+│   │   └── vector_store.py   # ChromaDB setup & embeddings engine
+│   ├── services/
+│   │   └── rag_service.py    # Master service glue layer
+│   ├── uploads/              # Raw document temporal storage
+│   ├── app.py                # Legacy Chroma endpoint fallback
+│   ├── config.py             # Pydantic environment configurations
+│   ├── main.py               # FastAPI production bootstrapper
+│   └── requirements.txt      # Python dependencies
+│
+├── frontend/                 # Executive Analytics Dashboard (Next.js 15)
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── layout.tsx    # Root layout with responsive themes
+│   │   │   └── page.tsx      # Main application page route
+│   │   ├── components/
+│   │   │   ├── ui/           # Accessible shadcn/ui visual tokens
+│   │   │   ├── ChatInterface.tsx # Chat interface with source citations
+│   │   │   ├── Dashboard.tsx # Modern multi-tab workspace dashboard
+│   │   │   ├── FileUpload.tsx # Drag-and-drop secure upload widget
+│   │   │   └── InsightsPanel.tsx # Exec visual charts and KPI panels
+│   │   └── lib/              # Client utility integrations
+│   ├── package.json          # Node configurations
+│   └── next.config.ts        # Next.js optimization flags
+│
+├── data/                     # Source financial documents & test data
+└── vector_db/                # Persistent local ChromaDB storage volumes
+```
+
+---
+
+## ⚡ Setup & Local Installation
+
+### 1. Prerequisites
+Ensure you have the following installed:
+* **Python 3.9 - 3.11** (Note: python-3.12+ compatibility might require specific wheel builds for local libraries)
+* **Node.js v18.0.0+**
+* **Git**
+
+---
+
+### 2. Backend Installation (FastAPI Engine)
+
+1. Open your terminal and navigate to the backend workspace:
+   ```bash
+   cd backend
+   ```
+
+2. Create a clean Python Virtual Environment:
+   ```bash
+   python -m venv venv
+   ```
+
+3. Activate the environment:
+   * **Windows (PowerShell)**:
+     ```powershell
+     .\venv\Scripts\Activate.ps1
+     ```
+   * **Linux/macOS**:
+     ```bash
+     source venv/bin/activate
+     ```
+
+4. Install the locked production dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-3. Create a `.env` file in the `backend/` folder and add your API keys:
+
+5. Setup your local Environment Variables:
+   Create a file named `.env` inside the `backend/` directory:
    ```env
-   OPENAI_API_KEY=your_openai_api_key
-   ```
-   *(If you omit the key, it will use local HuggingFace embeddings via `sentence-transformers`, but the generation part will need a dummy key or a local LLM).*
-4. Run the backend server:
-   ```bash
-   uvicorn main:app --reload --port 8000
+   # API Keys (Provide at least one for GenAI answering)
+   GROQ_API_KEY=your_groq_api_key_here
+   OPENAI_API_KEY=your_openai_api_key_here
+
+   # Database Settings
+   CHROMA_DB_DIR="../vector_db"
+   UPLOAD_DIR="uploads"
    ```
 
-### Frontend (Next.js 15)
-1. Open a new terminal and navigate to `frontend/`
-2. Install dependencies (already installed during setup):
+6. Start the development server using Uvicorn:
+   ```bash
+   uvicorn main:app --reload --host 127.0.0.1 --port 8000
+   ```
+   *The FastAPI server will boot on [http://127.0.0.1:8000](http://127.0.0.1:8000).*
+   *API Interactive Swagger Docs will be available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).*
+
+---
+
+### 3. Frontend Installation (Next.js 15 Dashboard)
+
+1. Open a separate terminal window and navigate to the frontend directory:
+   ```bash
+   cd frontend
+   ```
+
+2. Install the required modern UI dependencies:
    ```bash
    npm install
    ```
-3. Start the development server:
+
+3. Start the optimized local development server:
    ```bash
    npm run dev
    ```
-4. Access the dashboard at [http://localhost:3000](http://localhost:3000).
+   *The executive analytics dashboard will spin up at [http://localhost:3000](http://localhost:3000).*
 
-## RAG Architecture & Engineering Focus
+---
 
-This project is built to demonstrate **RAG Engineering** applied to financial contexts.
+## 📡 REST API Reference
 
-### 1. Document Ingestion & Parsing
-- **PDFs**: Uses `pdfplumber` to extract text from invoices line-by-line.
-- **CSVs/Excel**: Uses `pandas` to read transaction records. Crucially, each row is formatted into a text string while **preserving column metadata**. This allows us to inject structured metadata into the vector store.
+### 1. Ingest Documents
+Process and parse dynamic financial uploads into your vector store.
 
-### 2. Chunking Strategy
-- Financial documents require specialized chunking. A naive 1000-character split might break a table row or an invoice line item in half.
-- We use a `RecursiveCharacterTextSplitter` with smaller `chunk_size` (500) and strict separators (`["\n\n", "\n", " | ", ".", " "]`).
-- Structured tabular data (CSV rows) are treated as single chunks to preserve the integrity of a transaction record.
+* **Endpoint**: `/api/upload`
+* **Method**: `POST`
+* **Content-Type**: `multipart/form-data`
+* **Request Payload**:
+  * `files`: `List[UploadFile]` (Supports `.pdf`, `.csv`, `.xlsx`)
 
-### 3. Vector DB & Embeddings
-- We utilize **ChromaDB** for local vector storage, ensuring sensitive financial data doesn't unnecessarily leak to cloud providers unless intended.
-- **Sentence Transformers** (`all-MiniLM-L6-v2`) act as a free, local fallback for embeddings, while OpenAI handles production-grade semantic search when the key is provided.
+* **Example Response**:
+  ```json
+  {
+    "message": "Files successfully processed",
+    "details": [
+      {
+        "filename": "q4_invoice_2025.pdf",
+        "status": "success",
+        "chunks": 18
+      },
+      {
+        "filename": "sales_ledger.csv",
+        "status": "success",
+        "chunks": 142
+      }
+    ]
+  }
+  ```
 
-### 4. Retrieval & Insight Generation
-- The `QueryEngine` builds a stuff-documents chain.
-- The retrieval searches the vector DB using `search_kwargs={"k": 5}` to find the top 5 most semantically relevant chunks.
-- The system prompt enforces strict financial accuracy, telling the LLM to refuse answers if context is insufficient.
+---
 
-### 5. Frontend Analytics Dashboard
-- Built with **Next.js 15** and **Tailwind CSS**.
-- Recharts is used for dynamic financial visualizations.
-- **shadcn/ui** provides a polished, accessible, and responsive interface mimicking a modern SaaS AI platform.
+### 2. Conversational RAG Query
+Interact with your processed financial databases using highly precise retrieved contexts.
+
+* **Endpoint**: `/api/chat`
+* **Method**: `POST`
+* **Content-Type**: `application/json`
+* **Request Payload**:
+  ```json
+  {
+    "query": "What is the total overdue balance in the sales ledger for clients in Q4?"
+  }
+  ```
+
+* **Example Response**:
+  ```json
+  {
+    "answer": "Based on the sales_ledger.csv retrieved records, the total overdue balance for Q4 is $142,500.00. This is distributed across three clients: TechLift Digital ($85,000.00), Biomass Inc ($37,500.00), and OrchestAI ($20,000.00).",
+    "sources": [
+      {
+        "content": "InvoiceID: INV-8821 | Client: TechLift Digital | Balance: 85000 | Quarter: Q4 | Status: Overdue",
+        "metadata": {
+          "source": "uploads/sales_ledger.csv",
+          "row": 42,
+          "document_type": "transaction_record"
+        }
+      }
+    ]
+  }
+  ```
+
+---
+
+## 📈 Future Enterprise Roadmap
+
+To move this system towards a full enterprise scale, the following pipelines are scheduled for development:
+1. **Hybrid Vector & Text Search**: Integrating sparse retrievers (BM25) with dense embeddings to catch specific alphanumeric financial reference codes (e.g. tracking specific ID numbers like `INV-827-X`).
+2. **Tabular Multi-Vector Indexing**: Extracting tables into dedicated Markdown blocks and index summaries, preventing table row segments from floating out of context.
+3. **Advanced Audit Trail Routing**: Maintaining a cryptographically structured RAG query log to track citation lineages from the UI back to the specific row in the vector source.
