@@ -13,3 +13,6 @@ chromadb
 pydantic
 pydantic-settings
 python-dotenv
+ragas
+datasets
+jinja2
