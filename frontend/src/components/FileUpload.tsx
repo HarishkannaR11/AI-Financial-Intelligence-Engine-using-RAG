@@ -75,14 +75,14 @@ export function FileUpload() {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Ingest Documents</CardTitle>
-          <CardDescription>Upload invoices (PDF), statements (CSV), or GST reports (Excel) into the RAG vector store.</CardDescription>
+      <Card className="bg-slate-900/60 backdrop-blur-xl border-slate-800/60 shadow-xl shadow-indigo-900/10">
+        <CardHeader className="border-b border-slate-800/60 pb-4">
+          <CardTitle className="text-slate-100">Ingest Documents</CardTitle>
+          <CardDescription className="text-slate-400">Upload invoices (PDF), statements (CSV), or GST reports (Excel) into the RAG vector store.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           <div 
-            className={`border-2 border-dashed rounded-xl p-10 text-center flex flex-col items-center justify-center transition-colors cursor-pointer ${isDragging ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}
+            className={`border-2 border-dashed rounded-xl p-10 text-center flex flex-col items-center justify-center transition-all cursor-pointer ${isDragging ? 'border-indigo-500 bg-indigo-500/10 scale-[1.02]' : 'border-slate-700 bg-slate-900/50 hover:bg-slate-800/80 hover:border-indigo-400/50'}`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
@@ -96,34 +96,35 @@ export function FileUpload() {
               onChange={handleFileSelect}
               accept=".pdf,.csv,.xlsx,.xls"
             />
-            <div className="p-4 bg-primary/10 rounded-full mb-4">
-              <UploadCloud className="w-8 h-8 text-primary" />
+            <div className="p-4 bg-indigo-500/10 rounded-full mb-4 shadow-inner shadow-indigo-500/20">
+              <UploadCloud className="w-8 h-8 text-indigo-400" />
             </div>
-            <h3 className="text-lg font-semibold mb-1">Click or drag files to upload</h3>
-            <p className="text-sm text-muted-foreground mb-4">PDF, CSV, Excel (max 10MB each)</p>
-            <Button variant="secondary">Browse Files</Button>
+            <h3 className="text-lg font-semibold mb-1 text-slate-200">Click or drag files to upload</h3>
+            <p className="text-sm text-slate-400 mb-4">PDF, CSV, Excel (max 10MB each)</p>
+            <Button variant="secondary" className="bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700">Browse Files</Button>
           </div>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Ingestion Queue</CardTitle>
-          <CardDescription>Files ready to be chunked, embedded, and stored.</CardDescription>
+      <Card className="bg-slate-900/60 backdrop-blur-xl border-slate-800/60 shadow-xl shadow-indigo-900/10 flex flex-col">
+        <CardHeader className="border-b border-slate-800/60 pb-4">
+          <CardTitle className="text-slate-100">Ingestion Queue</CardTitle>
+          <CardDescription className="text-slate-400">Files ready to be chunked, embedded, and stored.</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col h-[300px]">
+        <CardContent className="flex flex-col flex-1 min-h-[300px] pt-6">
           {files.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center text-muted-foreground">
-              No files selected yet.
+            <div className="flex-1 flex flex-col items-center justify-center text-slate-500">
+              <FileType2 className="w-12 h-12 mb-3 opacity-20" />
+              <p>No files selected yet.</p>
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto space-y-3 mb-4">
+            <div className="flex-1 overflow-y-auto space-y-3 mb-4 pr-2">
               {files.map((file, index) => (
-                <div key={index} className="flex items-center gap-3 p-3 rounded-lg border bg-card">
+                <div key={index} className="flex items-center gap-3 p-3 rounded-lg border border-slate-700 bg-slate-800/50 hover:bg-slate-800 transition-colors">
                   {getFileIcon(file.type)}
                   <div className="flex-1 truncate">
-                    <p className="text-sm font-medium truncate">{file.name}</p>
-                    <p className="text-xs text-muted-foreground">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                    <p className="text-sm font-medium truncate text-slate-200">{file.name}</p>
+                    <p className="text-xs text-slate-400">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
                   </div>
                 </div>
               ))}
@@ -131,9 +132,9 @@ export function FileUpload() {
           )}
           
           {files.length > 0 && (
-            <div className="mt-auto">
+            <div className="mt-auto pt-4 border-t border-slate-800/60">
               <Button 
-                className="w-full" 
+                className="w-full bg-indigo-500 hover:bg-indigo-600 text-white shadow-md shadow-indigo-500/20" 
                 onClick={uploadFiles} 
                 disabled={isUploading || uploadStatus === 'success'}
               >

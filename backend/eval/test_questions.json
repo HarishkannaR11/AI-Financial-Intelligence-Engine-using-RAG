@@ -1,0 +1,22 @@
+[
+    {
+        "question": "What is the total amount due for invoice INV-8821?",
+        "ground_truth": "The total amount due for invoice INV-8821 is $4,500.00."
+    },
+    {
+        "question": "Calculate the total balance across all active accounts.",
+        "ground_truth": "The total balance across all active accounts is $125,400.50."
+    },
+    {
+        "question": "Which clients currently have overdue payments?",
+        "ground_truth": "Acme Corp and Globex Corporation currently have overdue payments."
+    },
+    {
+        "question": "How did Q2 revenue compare to Q1 revenue this year?",
+        "ground_truth": "Q2 revenue was $250,000, which is a 15% increase compared to Q1 revenue of $217,391."
+    },
+    {
+        "question": "What is the tax rate applied on the transaction from 2023-05-12 for Office Supplies?",
+        "ground_truth": "The tax rate applied on the transaction from 2023-05-12 for Office Supplies is 8.5%."
+    }
+]

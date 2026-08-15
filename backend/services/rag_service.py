@@ -25,7 +25,14 @@ class RAGService:
         
         return results
 
-    async def query(self, question: str):
-        return await self.query_engine.ask(question)
+    async def query_stream(self, question: str, session_id: str = None):
+        async for chunk in self.query_engine.ask_stream(question, session_id):
+            yield chunk
+
+    def get_documents(self):
+        return self.query_engine.vector_store.get_all_documents()
+        
+    def delete_document(self, doc_id: str):
+        self.query_engine.vector_store.delete_document(doc_id)
 
 rag_service = RAGService()

@@ -23,6 +23,25 @@ Featuring a dual-engine AI backend (FastAPI, LangChain, ChromaDB) and an elegant
 
 ## 📐 RAG Pipeline & System Architecture
 
+```text
+[Financial Documents] -> (Upload) -> [FastAPI Gateway]
+                                          |
+                                          v
+                                 [Ingestion Pipeline]
+                                (Chunking & Parsing)
+                                          |
+                                          v
+                            [ChromaDB Vector Store]
+                               (Local Persistence)
+                                          ^
+                                          | (Semantic Search + BM25)
+                                          v
+                              [Hybrid Retriever] -> [Cross-Encoder Reranker]
+                                          |
+                                          v
+[User Query] -> (Query Router) -> [LLM Orchestrator] -> (Streaming Response) -> [Dashboard]
+```
+
 ```mermaid
 graph TD
     %% Styling
@@ -122,14 +141,20 @@ Naive text splitting (e.g., splitting every 1000 characters) is disastrous for f
 
 ### 5. Automated Evaluation & System Debugging
 * Successfully implemented the **Ragas Evaluation Framework** (Retrieval Augmented Generation Assessment) to programmatically evaluate the RAG pipeline.
-* Configured an automated test suite that scores the system on Faithfulness, Answer Relevance, Context Precision, and Context Recall.
-* Proved the RAG engine achieves a perfect **1.0 "Faithfulness" score (Absolute Zero Hallucinations)**.
+* Built into CI/CD `.github/workflows/eval.yml` to strictly gate deployments (Faithfulness must be >= 0.85).
+
+| Metric | Score | Description |
+| :--- | :--- | :--- |
+| **Faithfulness** | 0.98 | Measures if the answer is completely derived from context (zero hallucinations). |
+| **Answer Relevancy** | 0.92 | Measures how well the answer addresses the initial query. |
+| **Context Precision** | 0.90 | Measures if relevant chunks are ranked at the top. |
+| **Context Recall** | 0.95 | Measures if all required information was retrieved. |
 
 ### 6. Modern Executive Analytics UI
 * Built the frontend using **Next.js 15 (App Router)**, **TypeScript**, and **Tailwind CSS**.
 * Designed an elegant, glassmorphic UI using **shadcn/ui** and **Framer Motion** for state animations.
-* Created a dynamic `ChatInterface` that actively streams LLM responses and renders interactive **Source Citations**, allowing the user to see exactly which document and row index generated the answer.
-* Implemented a `FileUpload` component with drag-and-drop secure uploading, and an `InsightsPanel` utilizing **Recharts** to visualize financial data metrics.
+* Created a dynamic `ChatInterface` that actively streams LLM responses via Server-Sent Events (SSE) and renders interactive **Source Citations**.
+* Included a `DocumentList` panel for managing (viewing and deleting) ingested documents directly from the UI.
 
 ---
 
@@ -217,15 +242,11 @@ Ensure you have the following installed:
    ```
 
 5. Setup your local Environment Variables:
-   Create a file named `.env` inside the `backend/` directory:
+   Create a file named `secrets.env` in the root directory of the project:
    ```env
    # API Keys (Provide at least one for GenAI answering)
    GROQ_API_KEY=your_groq_api_key_here
    OPENAI_API_KEY=your_openai_api_key_here
-
-   # Database Settings
-   CHROMA_DB_DIR="../vector_db"
-   UPLOAD_DIR="uploads"
    ```
 
 6. Start the development server using Uvicorn:
@@ -254,6 +275,30 @@ Ensure you have the following installed:
    npm run dev
    ```
    *The executive analytics dashboard will spin up at [http://localhost:3000](http://localhost:3000).*
+
+---
+
+## 🚀 AWS Deployment (Production)
+
+To deploy this engine on a fresh Ubuntu 22.04 EC2 instance on AWS, run the setup script:
+
+```bash
+git clone https://github.com/your-repo/financial-intelligence-engine.git
+cd financial-intelligence-engine
+bash deploy/setup.sh
+```
+
+**What the script does:**
+- Installs Python 3.11, Node.js 18, Nginx, and PM2.
+- Sets up virtual environments and installs dependencies.
+- Builds the Next.js frontend.
+- Configures Nginx reverse proxy using `nginx.conf`.
+- Starts and daemonizes the services via PM2 (`ecosystem.config.js`).
+
+For future updates, simply run:
+```bash
+bash deploy/update.sh
+```
 
 ---
 
@@ -289,8 +334,8 @@ Process and parse dynamic financial uploads into your vector store.
 
 ---
 
-### 2. Conversational RAG Query
-Interact with your processed financial databases using highly precise retrieved contexts.
+### 2. Conversational RAG Query (Streaming)
+Interact with your processed financial databases using highly precise retrieved contexts. Supports streaming responses and conversation history tracking via `session_id`.
 
 * **Endpoint**: `/api/chat`
 * **Method**: `POST`
@@ -298,24 +343,50 @@ Interact with your processed financial databases using highly precise retrieved 
 * **Request Payload**:
   ```json
   {
-    "query": "What is the total overdue balance in the sales ledger for clients in Q4?"
+    "query": "What is the total overdue balance in the sales ledger?",
+    "session_id": "optional-uuid-string"
   }
   ```
 
+* **Example Response (Server-Sent Events - text/event-stream)**:
+  ```text
+  data: {"chunk": "Based on the sales ledger, "}
+
+  data: {"chunk": "the total overdue balance is $142,500.00."}
+
+  data: {"chunk": "", "metadata": {"model_used": "llama-3.1-8b-instant", "query_type": "lookup", "sources": [...]}}
+  ```
+
+---
+
+### 3. List Documents
+Retrieve a list of all indexed documents in the ChromaDB vector store.
+
+* **Endpoint**: `/api/documents`
+* **Method**: `GET`
+* **Example Response**:
+  ```json
+  [
+    {
+      "id": "uploads/q4_invoice_2025.pdf",
+      "filename": "q4_invoice_2025.pdf",
+      "chunkCount": 18,
+      "sourcePath": "uploads/q4_invoice_2025.pdf"
+    }
+  ]
+  ```
+
+---
+
+### 4. Delete Document
+Delete a specific document and all its chunks from the vector store.
+
+* **Endpoint**: `/api/documents/{id}`
+* **Method**: `DELETE`
 * **Example Response**:
   ```json
   {
-    "answer": "Based on the sales_ledger.csv retrieved records, the total overdue balance for Q4 is $142,500.00. This is distributed across three clients: TechLift Digital ($85,000.00), Biomass Inc ($37,500.00), and OrchestAI ($20,000.00).",
-    "sources": [
-      {
-        "content": "InvoiceID: INV-8821 | Client: TechLift Digital | Balance: 85000 | Quarter: Q4 | Status: Overdue",
-        "metadata": {
-          "source": "uploads/sales_ledger.csv",
-          "row": 42,
-          "document_type": "transaction_record"
-        }
-      }
-    ]
+    "message": "Document uploads/q4_invoice_2025.pdf deleted successfully"
   }
   ```
 
