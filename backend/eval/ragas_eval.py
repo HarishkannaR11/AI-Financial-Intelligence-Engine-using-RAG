@@ -14,7 +14,7 @@ if "langchain_community.chat_models.vertexai" not in sys.modules:
 
 from datasets import Dataset
 from ragas import evaluate
-from ragas.metrics import (
+from ragas.metrics.collections import (
     faithfulness,
     answer_relevancy,
     context_precision,
