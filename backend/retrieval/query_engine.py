@@ -3,7 +3,8 @@ from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import HumanMessage, AIMessage
 import json
-from langchain.chains.combine_documents import create_stuff_documents_chain
+from langchain_core.runnables import RunnablePassthrough
+from langchain_core.output_parsers import StrOutputParser
 from retrieval.vector_store import VectorStore
 from sentence_transformers import CrossEncoder
 from config import settings
@@ -65,7 +66,15 @@ class QueryEngine:
         query_type = "reasoning" if "reasoning" in router_text else "lookup"
         
         selected_llm = self.llm_reasoning if query_type == "reasoning" else self.llm_fast
-        qa_chain = create_stuff_documents_chain(selected_llm, self.prompt)
+        
+        qa_chain = (
+            RunnablePassthrough.assign(
+                context=lambda x: "\n\n".join(doc.page_content for doc in x["context"])
+            )
+            | self.prompt
+            | selected_llm
+            | StrOutputParser()
+        )
         
         # 2. Retrieve Documents
         # Pass the last Human message to retriever? No, just the question for simplicity as per requirements

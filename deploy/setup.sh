@@ -5,6 +5,9 @@ echo "Starting AWS Deployment Setup for Ubuntu 22.04..."
 
 # 1. Update and install dependencies
 sudo apt update && sudo apt upgrade -y
+sudo apt install -y software-properties-common
+sudo add-apt-repository ppa:deadsnakes/ppa -y
+sudo apt update
 sudo apt install -y curl nginx python3.11 python3.11-venv python3-pip
 
 # 2. Install Node.js 18
